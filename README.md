@@ -6,34 +6,43 @@
 
 Эксперименты честно сравниваются на фиксированном golden-set и пуле из 4 256 оценённых карточек. Полный каталог используется только для диагностического сравнения и Streamlit-приложения. Проверены короткий шаблон текста карточки и гибридный поиск RRF. Лучший NDCG@10 показал TF-IDF baseline по названию, категории и описанию — 0.4313. На финальном test он получил NDCG@10 0.4058 и Recall@10 0.2658.
 
-## Запуск
+## Воспроизведение ноутбука
 
-1. Поместить четыре файла Parquet в папку `data`.
-2. Установить зависимости из `requirements.txt`.
-3. Создать `.env` с `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME` и `MLFLOW_TRACKING_PASSWORD`.
-4. Запустить `semantic_search_project.ipynb` командой Restart and Run All.
+Требуется Python 3.12. Из корня репозитория установите зависимости:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Скачайте из материалов «Проектного месяца» в Практикуме четыре файла в папку `data/`: `wb_products_raw_sample.parquet`, `wb_products_dedup.parquet`, `queries_synthetic_train.parquet` и `queries_synthetic_test.parquet`. Запустите `semantic_search_project.ipynb` командой Restart and Run All. Для удалённого MLflow можно указать `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME` и `MLFLOW_TRACKING_PASSWORD` в локальном `.env`. Без него используется SQLite.
 
 ## Streamlit
 
 Приложение принимает поисковый запрос и выводит топ товаров. Для каждого товара показаны название, категория, бренд, описание и оценка схожести.
 
-Используется лучший пайплайн по итогам валидации — TF-IDF по названию, категории и описанию на полном каталоге. Индекс кешируется Streamlit.
+Приложение использует TF-IDF по названию, категории и описанию — лучшую конфигурацию по NDCG@10. Для демо индекс строится по полному отфильтрованному каталогу одежды и обуви, а не только по пулу асессоров.
 
-Запуск одной командой:
+Подготовьте артефакты один раз после установки зависимостей и скачивания данных:
 
 ```bash
-streamlit run app.py
+python search_artifacts.py
 ```
 
-Данные должны лежать в папке `data`. Для приложения нужны:
+Для этой команды не нужен `wb_products_dedup.parquet`. В папке `artifacts/` появятся `catalog.parquet` (одна строка на товар), `tfidf.json` (словарь и веса модели) и `catalog_tfidf.npz` (разреженная матрица TF-IDF вместо плотного `.npy`). Сохраняйте три файла вместе: строки каталога и матрицы идут в одном порядке. При переносе готовых артефактов исходные данные для запуска не нужны.
 
-- `wb_products_raw_sample.parquet`
-- `queries_synthetic_train.parquet`
-- `queries_synthetic_test.parquet`
+Запустите приложение одной командой:
+
+```bash
+python -m streamlit run app.py
+```
+
+Каталог и индекс кешируются. При поиске вычисляется только вектор запроса. Для проверки введите «джинсы на молнии» или «белая блузка». Если ни одно слово не совпадает со словарём, приложение покажет подсказку вместо случайных товаров.
+
+![Интерфейс Streamlit и результаты поиска по запросу «джинсы на молнии»](streamlit-demo.jpg)
 
 Для проверки MLflow выполнить:
 
-```bash
+```powershell
 $env:MLFLOW_TRACKING_URI="sqlite:///mlflow_pool.db"
 python check_mlflow.py project-month-week3-kkaatey-pool-v3 --env-file .env
 ```
@@ -47,4 +56,4 @@ python check_mlflow.py project-month-week3-kkaatey-pool-v3 --env-file .env
 - `week3_error_analysis.csv` — запросы с наиболее низким NDCG@10.
 - `week3_metrics_comparison.png` — сравнение NDCG@10.
 
-Файлы данных и рассчитанные эмбеддинги не добавляются в Git.
+Файлы данных и артефакты индекса не добавляются в Git. При подготовке приложения, проверок и инструкции использовался Codex.

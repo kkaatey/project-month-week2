@@ -1,8 +1,9 @@
-pandas==2.3.3
-pyarrow==23.0.1
-numpy==2.4.3
+pandas==3.0.5
+pyarrow==21.0.0
+numpy==2.5.3
+scipy==1.18.1
 scikit-learn==1.9.1
-matplotlib==3.10.8
+matplotlib==3.11.2
 seaborn==0.13.2
 sentence-transformers==6.1.0
 torch==2.14.0
@@ -10,4 +11,4 @@ jupyter==1.1.1
 nbconvert==7.17.1
 mlflow==3.17.1
 python-dotenv==1.2.3
-streamlit==1.51.0
+streamlit==1.63.0

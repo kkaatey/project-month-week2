@@ -7,11 +7,15 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-TEXT_COLUMNS = ["imt_name", "subj_name"]
+TEXT_COLUMNS = ["imt_name", "subj_name", "description"]
+RESULT_COLUMNS = [
+    "imt_id", "imt_name", "subj_name", "subj_root_name", "brand_name", "description"
+]
 
 
 def clean_text(value: object) -> str:
@@ -26,27 +30,19 @@ def clean_text(value: object) -> str:
 class SearchEngine:
     catalog: pd.DataFrame
     vectorizer: TfidfVectorizer
-    matrix: object
+    matrix: sparse.csr_matrix
 
     def search(self, query: str, top_k: int = 10) -> pd.DataFrame:
         cleaned_query = clean_text(query)
-        if not cleaned_query:
-            return self.catalog.iloc[0:0].copy()
+        if not cleaned_query or top_k <= 0:
+            return self.catalog[RESULT_COLUMNS].iloc[:0].assign(score=pd.Series(dtype=float))
 
         query_vector = self.vectorizer.transform([cleaned_query])
         scores = cosine_similarity(query_vector, self.matrix).ravel()
         item_ids = self.catalog["imt_id"].to_numpy()
-        order = np.lexsort((item_ids, -scores))[:top_k]
-
-        columns = [
-            "imt_id",
-            "imt_name",
-            "subj_name",
-            "subj_root_name",
-            "brand_name",
-            "description",
-        ]
-        result = self.catalog.iloc[order][columns].copy()
+        matching = np.flatnonzero(scores > 0)
+        order = matching[np.lexsort((item_ids[matching], -scores[matching]))[:top_k]]
+        result = self.catalog.iloc[order][RESULT_COLUMNS].copy()
         result["score"] = scores[order]
         return result.reset_index(drop=True)
 
@@ -104,6 +100,8 @@ def build_search_engine(data_dir: str | Path = "data") -> SearchEngine:
         catalog["imt_name"]
         + " . "
         + catalog["subj_name"]
+        + " . "
+        + catalog["description"]
     ).str.replace(r"\s+", " ", regex=True).str.strip(" .")
 
     vectorizer = TfidfVectorizer(

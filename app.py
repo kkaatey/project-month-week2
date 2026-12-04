@@ -2,7 +2,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from search_engine import build_search_engine
+from search_artifacts import load_index, load_catalog
+from search_engine import SearchEngine
 
 
 st.set_page_config(
@@ -12,20 +13,32 @@ st.set_page_config(
 )
 
 
-@st.cache_resource(show_spinner="Готовим поисковый индекс")
-def load_engine():
-    return build_search_engine(Path("data"))
+ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
+
+
+@st.cache_resource(show_spinner="Загружаем поисковый индекс")
+def cached_index():
+    return load_index(ARTIFACTS)
+
+
+@st.cache_data(show_spinner=False)
+def cached_catalog():
+    return load_catalog(ARTIFACTS)
 
 
 st.title("🔎 Поиск по каталогу товаров")
 st.caption("Учебный MVP поиска на основе TF-IDF")
 
 try:
-    engine = load_engine()
-except FileNotFoundError as error:
-    st.error("Не найдены файлы данных")
-    st.code(str(error))
-    st.info("Поместите файлы Parquet в папку data и перезапустите приложение")
+    vectorizer, matrix = cached_index()
+    catalog = cached_catalog()
+    if len(catalog) != matrix.shape[0]:
+        raise ValueError("Число товаров не совпадает с размером индекса")
+    engine = SearchEngine(catalog, vectorizer, matrix)
+except (FileNotFoundError, ValueError):
+    st.error("Поисковые артефакты отсутствуют или не согласованы")
+    st.info("Подготовьте артефакты командой ниже и перезапустите приложение")
+    st.code("python search_artifacts.py")
     st.stop()
 
 with st.sidebar:
@@ -44,6 +57,9 @@ if not query.strip():
     st.stop()
 
 results = engine.search(query, top_k)
+if results.empty:
+    st.warning("Ничего не найдено. Попробуйте другое название или категорию.")
+    st.stop()
 st.subheader(f"Найдено: {len(results)}")
 
 for position, row in enumerate(results.itertuples(index=False), 1):
