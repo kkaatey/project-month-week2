@@ -13,7 +13,7 @@ st.set_page_config(
 )
 
 
-ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
+ARTIFACTS = Path(__file__).resolve().parents[1] / "artifacts"
 
 
 @st.cache_resource(show_spinner="Загружаем поисковый индекс")
@@ -38,7 +38,7 @@ try:
 except (FileNotFoundError, ValueError):
     st.error("Поисковые артефакты отсутствуют или не согласованы")
     st.info("Подготовьте артефакты командой ниже и перезапустите приложение")
-    st.code("python search_artifacts.py")
+    st.code("python application/search_artifacts.py")
     st.stop()
 
 with st.sidebar:
